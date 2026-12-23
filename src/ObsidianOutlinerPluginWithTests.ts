@@ -101,6 +101,7 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
   private imageFixture: TFile | null = null;
   private dropInvalidation: {
     source: MyEditor;
+    sourceLeaf: WorkspaceLeaf;
     leaf: WorkspaceLeaf;
     existingNotices: Set<Element>;
     notices: Map<Element, string>;
@@ -385,7 +386,7 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
             result = await this.getDropInvalidationObservations();
             break;
           case "closeDropInvalidationEditor":
-            this.closeDropInvalidationEditor();
+            await this.closeDropInvalidationEditor();
             break;
           case "simulateKeydown":
             this.simulateKeydown(data);
@@ -559,6 +560,9 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
 
     // Open the same file BEFORE dragging. Later edits must not focus this leaf
     // or switch windows, since blur would cancel the gesture before mouseup.
+    // Flush any debounced source edits first so openFile loads current state.
+    const sourceMarkdownView = sourceLeaf?.view as MarkdownView | undefined;
+    await sourceMarkdownView?.save?.();
     this.app.workspace.setActiveLeaf(sourceLeaf, { focus: true });
     const leaf = this.app.workspace.getLeaf("split");
     const documents: Document[] = Array.from(
@@ -566,6 +570,7 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
     );
     const session = (this.dropInvalidation = {
       source: this.editor,
+      sourceLeaf,
       leaf,
       existingNotices: new Set<Element>(),
       notices: new Map<Element, string>(),
@@ -575,14 +580,16 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
     await leaf.openFile(file, { active: false });
     const deadline = Date.now() + 5000;
     while (Date.now() < deadline) {
+      const secondaryMarkdownView = leaf.view as MarkdownView | undefined;
       const secondaryView: EditorView | undefined = (
-        (leaf.view as MarkdownView)
-          .editor as unknown as TestCodeMirrorEditorInternals
+        secondaryMarkdownView?.editor as unknown as TestCodeMirrorEditorInternals
       )?.cm;
       if (
         secondaryView?.dom.isConnected &&
         secondaryView !== sourceView &&
-        secondaryView.dom.getBoundingClientRect().width > 0
+        secondaryView.dom.getBoundingClientRect().width > 0 &&
+        secondaryMarkdownView?.file === file &&
+        secondaryMarkdownView.editor.getValue() === this.editor.getValue()
       ) {
         this.app.workspace.setActiveLeaf(sourceLeaf, { focus: true });
         sourceView.focus();
@@ -646,10 +653,24 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
       throw new Error("Expected an active drag with a selected destination");
     }
     const rootStart = state.root.getContentStart();
-    const secondary = new MyEditor((session.leaf.view as MarkdownView).editor);
+    const secondaryMarkdownView = session.leaf.view as MarkdownView;
+    const secondary = new MyEditor(secondaryMarkdownView.editor);
     secondary.setValue(value);
     const deadline = Date.now() + 5000;
+    let flushedSave = false;
+    let polls = 0;
     while (session.source.getValue() !== value && Date.now() < deadline) {
+      if (!flushedSave && polls >= 10) {
+        flushedSave = true;
+        if (secondary.getValue() !== value) {
+          secondary.setValue(value);
+        }
+        await secondaryMarkdownView.save?.();
+        if (session.source.getValue() === value) {
+          break;
+        }
+      }
+      polls++;
       await this.wait(20);
     }
     if (session.source.getValue() !== value) {
@@ -680,7 +701,7 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
     };
   }
 
-  private closeDropInvalidationEditor() {
+  private async closeDropInvalidationEditor() {
     const session = this.dropInvalidation;
     this.dropInvalidation = null;
     if (session) {
@@ -688,9 +709,11 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
         for (const remove of session.removeListeners) {
           remove();
         }
+        await (session.leaf.view as MarkdownView | undefined)?.save?.();
       } finally {
         session.leaf.detach();
       }
+      await (session.sourceLeaf?.view as MarkdownView | undefined)?.save?.();
     }
   }
 
