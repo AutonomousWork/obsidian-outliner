@@ -437,6 +437,7 @@ export class VerticalLines implements Feature {
   ) {}
 
   async load() {
+    this.settings.onChange(this.updateBodyClass);
     this.updateBodyClass();
     this.updateBodyClassInterval = window.setInterval(() => {
       this.updateBodyClass();
@@ -456,6 +457,7 @@ export class VerticalLines implements Feature {
   }
 
   async unload() {
+    this.settings.removeCallback(this.updateBodyClass);
     window.clearInterval(this.updateBodyClassInterval);
     document.body.classList.remove(VERTICAL_LINES_BODY_CLASS);
   }
