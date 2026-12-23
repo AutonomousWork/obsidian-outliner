@@ -288,4 +288,59 @@ describe("StickyOutlineHeader pinned ancestor chain & ViewPlugin (public seam)",
     pluginVal.destroy();
     await feature.unload();
   });
+
+  test("ignores a retained cursor range above viewport.from when falling back to visibleRanges", async () => {
+    const { settings, parser } = await makeOutlinerHarness();
+    const editor = makeMutableEditor({ text: outline });
+    jest.mocked(getEditorFromState).mockReturnValue(editor);
+
+    let registeredExt: {
+      create: (v: unknown) => {
+        update: (u: unknown) => void;
+        destroy: () => void;
+      };
+    } | null = null;
+    const plugin = {
+      registerEditorExtension: (ext: never) => {
+        registeredExt = ext;
+      },
+    } as unknown as Plugin;
+
+    const feature = new StickyOutlineHeader(plugin, settings, parser);
+    await feature.load();
+
+    const win = {
+      setTimeout: (cb: () => void, ms: number) => setTimeout(cb, ms),
+      clearTimeout: (id: ReturnType<typeof setTimeout>) => clearTimeout(id),
+    };
+    const dom = makeMockElement(win);
+    const scrollDOM = makeMockElement(win);
+    const line4Start = editor.posToOffset({ line: 4, ch: 0 });
+    const line0End = editor.posToOffset({ line: 0, ch: 12 });
+
+    // Without lineBlockAtHeight, fallback reads visibleRanges + viewport:
+    // line 0 is retained solely because the cursor sits on line 0 while the viewport is at line 4.
+    const view = {
+      state: {},
+      dom,
+      scrollDOM,
+      viewport: { from: line4Start, to: outline.length },
+      visibleRanges: [
+        { from: 0, to: line0End },
+        { from: line4Start, to: outline.length },
+      ],
+      focus: jest.fn(),
+      dispatch: jest.fn(),
+    };
+
+    const pluginVal = registeredExt.create(view);
+    jest.advanceTimersByTime(0);
+
+    const headerEl = dom.children[0];
+    expect(headerEl.style.display).toBeUndefined();
+    expect(headerEl.children).toHaveLength(3);
+
+    pluginVal.destroy();
+    await feature.unload();
+  });
 });

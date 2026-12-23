@@ -148,8 +148,14 @@ class StickyOutlineHeaderPluginValue implements PluginValue {
       }
     }
 
-    const fromOffset =
-      this.view.visibleRanges[0]?.from ?? this.view.viewport.from;
+    const viewportFrom = this.view.viewport.from;
+    const viewportRange = this.view.visibleRanges.find(
+      (range) => range.to >= viewportFrom,
+    );
+    const fromOffset = Math.max(
+      viewportFrom,
+      viewportRange?.from ?? viewportFrom,
+    );
     return editor.offsetToPos(fromOffset).line;
   }
 
