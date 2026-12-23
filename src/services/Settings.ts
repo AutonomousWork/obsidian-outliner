@@ -15,6 +15,9 @@ interface SettingsObject {
   listLines: boolean;
   listLineAction: VerticalLinesAction;
   dnd: boolean;
+  smartPaste: boolean;
+  visuallyIndentHeadings: boolean;
+  stickyOutlineHeader: boolean;
   previousRelease: string | null;
 }
 
@@ -31,6 +34,9 @@ const DEFAULT_SETTINGS: SettingsObject = {
   listLines: false,
   listLineAction: "toggle-folding",
   dnd: true,
+  smartPaste: true,
+  visuallyIndentHeadings: true,
+  stickyOutlineHeader: true,
   previousRelease: null,
 };
 
@@ -144,6 +150,30 @@ export class Settings {
 
   set dragAndDrop(value: boolean) {
     this.set("dnd", value);
+  }
+
+  get smartPaste() {
+    return this.values.smartPaste;
+  }
+
+  set smartPaste(value: boolean) {
+    this.set("smartPaste", value);
+  }
+
+  get visuallyIndentHeadings() {
+    return this.values.visuallyIndentHeadings;
+  }
+
+  set visuallyIndentHeadings(value: boolean) {
+    this.set("visuallyIndentHeadings", value);
+  }
+
+  get stickyOutlineHeader() {
+    return this.values.stickyOutlineHeader;
+  }
+
+  set stickyOutlineHeader(value: boolean) {
+    this.set("stickyOutlineHeader", value);
   }
 
   get debug() {

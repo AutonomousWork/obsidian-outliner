@@ -1,6 +1,10 @@
 import { Operation } from "./Operation";
+import {
+  captureSelectionTracker,
+  resolveSelectedTopLists,
+} from "./selectionTargets";
 
-import { Root, recalculateNumericBullets } from "../root";
+import { List, Root, recalculateNumericBullets } from "../root";
 
 export class IndentList implements Operation {
   private stopPropagation = false;
@@ -19,31 +23,11 @@ export class IndentList implements Operation {
     return this.updated;
   }
 
-  perform() {
-    const { root } = this;
-
-    if (!root.hasSingleCursor()) {
-      return;
-    }
-
-    this.stopPropagation = true;
-
-    const list = root.getListUnderCursor();
+  private computeIndentChars(list: List, prev: List): string {
     const parent = list.getParent();
-    const prev = parent.getPrevSiblingOf(list);
-
-    if (!prev) {
-      return;
-    }
-
-    this.updated = true;
-
-    const listStartLineBefore = root.getContentLinesRangeOf(list)[0];
-
-    const indentPos = list.getFirstLineIndent().length;
     let indentChars = "";
 
-    if (indentChars === "" && !prev.isEmpty()) {
+    if (!prev.isEmpty()) {
       indentChars = prev
         .getChildren()[0]
         .getFirstLineIndent()
@@ -67,19 +51,48 @@ export class IndentList implements Operation {
       indentChars = this.defaultIndentChars;
     }
 
-    parent.removeChild(list);
-    prev.addAfterAll(list);
-    list.indentContent(indentPos, indentChars);
+    return indentChars;
+  }
 
-    const listStartLineAfter = root.getContentLinesRangeOf(list)[0];
-    const lineDiff = listStartLineAfter - listStartLineBefore;
+  perform() {
+    const { root } = this;
+    const targets = resolveSelectedTopLists(root);
+    if (!targets) {
+      return;
+    }
 
-    const cursor = root.getCursor();
-    root.replaceCursor({
-      line: cursor.line + lineDiff,
-      ch: cursor.ch + indentChars.length,
-    });
+    this.stopPropagation = true;
 
+    // Verify every distinct parent group in the selection can indent under a previous sibling
+    const seenParents = new Set<List>();
+    for (const item of targets) {
+      const parent = item.getParent();
+      if (!parent) {
+        return;
+      }
+      if (!seenParents.has(parent)) {
+        seenParents.add(parent);
+        if (!parent.getPrevSiblingOf(item)) {
+          return;
+        }
+      }
+    }
+
+    const tracker = captureSelectionTracker(root, targets);
+    this.updated = true;
+
+    for (const list of targets) {
+      const parent = list.getParent();
+      const prev = parent.getPrevSiblingOf(list);
+      const indentPos = list.getFirstLineIndent().length;
+      const indentChars = this.computeIndentChars(list, prev);
+
+      parent.removeChild(list);
+      prev.addAfterAll(list);
+      list.indentContent(indentPos, indentChars);
+    }
+
+    tracker.restore();
     recalculateNumericBullets(root);
   }
 }

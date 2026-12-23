@@ -213,3 +213,37 @@ describe("Settings automatic selection expansion preference", () => {
     expect(reloaded.keepCursorWithinContent).toBe("bullet-and-checkbox");
   });
 });
+
+describe("Settings outlining enhancement preferences", () => {
+  test("defaults smartPaste, visuallyIndentHeadings and stickyOutlineHeader to true on legacy stored data", async () => {
+    const storage = makeStorage({ betterTab: false });
+    const settings = new Settings(storage);
+    await settings.load();
+
+    expect(settings.smartPaste).toBe(true);
+    expect(settings.visuallyIndentHeadings).toBe(true);
+    expect(settings.stickyOutlineHeader).toBe(true);
+  });
+
+  test("persists and resets smartPaste, visuallyIndentHeadings and stickyOutlineHeader", async () => {
+    const storage = makeStorage();
+    const settings = new Settings(storage);
+    await settings.load();
+
+    settings.smartPaste = false;
+    settings.visuallyIndentHeadings = false;
+    settings.stickyOutlineHeader = false;
+    await settings.save();
+
+    const reloaded = new Settings(storage);
+    await reloaded.load();
+    expect(reloaded.smartPaste).toBe(false);
+    expect(reloaded.visuallyIndentHeadings).toBe(false);
+    expect(reloaded.stickyOutlineHeader).toBe(false);
+
+    reloaded.reset();
+    expect(reloaded.smartPaste).toBe(true);
+    expect(reloaded.visuallyIndentHeadings).toBe(true);
+    expect(reloaded.stickyOutlineHeader).toBe(true);
+  });
+});

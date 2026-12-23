@@ -3,7 +3,7 @@ import { Parser } from "./Parser";
 
 import { MyEditor } from "../editor";
 import { Operation } from "../operations/Operation";
-import { Root } from "../root";
+import { Root, maxPos, minPos } from "../root";
 
 export class OperationPerformer {
   constructor(
@@ -31,7 +31,18 @@ export class OperationPerformer {
     editor: MyEditor,
     cursor = editor.getCursor(),
   ) {
-    const root = this.parser.parse(editor, cursor);
+    let root = this.parser.parse(editor, cursor);
+
+    if (!root) {
+      const selections = editor.listSelections();
+      if (selections.length === 1) {
+        const from = minPos(selections[0].anchor, selections[0].head);
+        const to = maxPos(selections[0].anchor, selections[0].head);
+        if (to.ch === 0 && to.line > from.line) {
+          root = this.parser.parse(editor, { line: to.line - 1, ch: 0 });
+        }
+      }
+    }
 
     if (!root) {
       return { shouldUpdate: false, shouldStopPropagation: false };

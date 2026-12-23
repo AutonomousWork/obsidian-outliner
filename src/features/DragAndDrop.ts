@@ -8,6 +8,7 @@ import { Feature } from "./Feature";
 
 import { MyEditor, getEditorFromState } from "../editor";
 import { MoveListToDifferentPosition } from "../operations/MoveListToDifferentPosition";
+import { resolveSelectedSiblingLists } from "../operations/selectionTargets";
 import { List, Root, cmpPos } from "../root";
 import { ObsidianSettings } from "../services/ObsidianSettings";
 import { OperationPerformer } from "../services/OperationPerformer";
@@ -320,7 +321,20 @@ export class DragAndDrop implements Feature {
     if (!list) {
       return;
     }
-    const state = new DragAndDropState(dropContext, view, editor, root, list);
+    const selectedSiblings = resolveSelectedSiblingLists(root);
+    const listsToDrag =
+      selectedSiblings &&
+      selectedSiblings.length > 1 &&
+      selectedSiblings.includes(list)
+        ? selectedSiblings
+        : [list];
+    const state = new DragAndDropState(
+      dropContext,
+      view,
+      editor,
+      root,
+      listsToDrag,
+    );
 
     if (!state.hasDropVariants()) {
       return;
@@ -370,7 +384,7 @@ export class DragAndDrop implements Feature {
   }
 
   private applyChanges(state: DragAndDropState) {
-    const { dropVariant, editor, root, list } = state;
+    const { dropVariant, editor, root, lists } = state;
     if (!dropVariant) {
       return;
     }
@@ -388,7 +402,7 @@ export class DragAndDrop implements Feature {
       root,
       new MoveListToDifferentPosition(
         root,
-        list,
+        lists,
         dropVariant.placeToMove,
         dropVariant.whereToMove,
         this.obisidian.getDefaultIndentChars(),
@@ -399,11 +413,12 @@ export class DragAndDrop implements Feature {
 
   private highlightDraggingLines() {
     const { state } = this;
-    const { list, editor, view } = state;
+    const { lists, editor, view } = state;
 
     const lines = [];
-    const fromLine = list.getFirstLineContentStart().line;
-    const tillLine = list.getContentEndIncludingChildren().line;
+    const fromLine = lists[0].getFirstLineContentStart().line;
+    const tillLine =
+      lists[lists.length - 1].getContentEndIncludingChildren().line;
     for (let i = fromLine; i <= tillLine; i++) {
       lines.push(editor.posToOffset({ line: i, ch: 0 }));
     }
@@ -498,14 +513,18 @@ class DragAndDropState {
   public dropVariant: DropVariant = null;
   public leftPadding = 0;
   public tabWidth = 0;
+  public readonly list: List;
+  public readonly lists: List[];
 
   constructor(
     public readonly context: DragAndDropDocumentContext,
     public readonly view: EditorView,
     public readonly editor: MyEditor,
     public readonly root: Root,
-    public readonly list: List,
+    listsInput: List | List[],
   ) {
+    this.lists = Array.isArray(listsInput) ? listsInput : [listsInput];
+    this.list = this.lists[0];
     this.collectDropVariants();
     this.calculateLeftPadding();
     this.calculateTabWidth();
@@ -599,7 +618,7 @@ class DragAndDropState {
           whereToMove: "after",
         });
 
-        if (placeToMove === this.list) {
+        if (this.lists.includes(placeToMove)) {
           continue;
         }
 

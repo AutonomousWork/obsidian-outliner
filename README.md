@@ -125,6 +125,43 @@ Press the hotkey once to select the current list item. Press the hotkey twice to
 
 Plugins that render their own widget in place of the list bullet can make it a drag handle by adding the `data-outliner-drag-handle` attribute to the widget's element.
 
+### Fast-swap between bullets and Markdown headings
+
+Convert outline items into standard column-0 CommonMark headings (`#`–`######`) so they appear in Obsidian's built-in **Outline** pane and `[[#Heading]]` autocomplete while automatically outdenting/re-indenting child bullets:
+
+- **Swap bullet and Markdown heading** (`obsidian-outliner:toggle-bullet-heading`)
+- **Promote / Demote heading level** (`obsidian-outliner:promote-heading-level`, `obsidian-outliner:demote-heading-level`)
+- **Promote top list levels to Markdown headings** (`obsidian-outliner:promote-outline-to-headings`)
+- **Convert heading section and subheadings into nested list** (`obsidian-outliner:collapse-section-to-bullets`)
+
+| Setting                           | Default value |
+|-----------------------------------|:-------------:|
+| Visually indent headings by level |    `true`     |
+
+### Multi-item subtree operations & indent-aware paste
+
+Select across multiple list items to indent, outdent, move up/down, fold/unfold, cycle list types, or drag-and-drop the entire group with their subtrees intact. Pasting copied list trees into an outline automatically rebases indentation and renumbers ordered items.
+
+| Setting                      | Default value |
+|------------------------------|:-------------:|
+| Indent-aware paste for lists |    `true`     |
+
+### Sticky scroll, branch focus folding, and task/list tools
+
+- **Pin parent list items while scrolling:** Pins off-screen ancestor bullets in a clickable sticky header at the top of the editor when scrolling deep outlines.
+- **Branch & depth folding commands:**
+  - `Focus current branch (fold other branches)`
+  - `Fold list and all sublists recursively`
+  - `Unfold one more level of sublists`
+  - `Unfold list and all sublists recursively`
+- **Task & list type commands:**
+  - `Move completed tasks to bottom of list`
+  - `Cycle list item type (bullet, numbered, task)`
+
+| Setting                                | Default value |
+|----------------------------------------|:-------------:|
+| Pin parent list items while scrolling  |    `true`     |
+
 ### Debug mode
 
 Open DevTools (Command+Option+I or Control+Shift+I) to copy the debug logs.
@@ -132,10 +169,6 @@ Open DevTools (Command+Option+I or Control+Shift+I) to copy the debug logs.
 | Setting    | Default value |
 |------------|:-------------:|
 | Debug mode |    `false`    |
-
-## Unsupported (yet) features
-
-- [Manipulation with multiple lines](https://github.com/vslinko/obsidian-outliner/issues/3)
 
 ## Pricing
 

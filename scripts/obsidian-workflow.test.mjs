@@ -31,9 +31,77 @@ const summary = `# Obsidian workflow results
 Partial parity; this is not the remote server verdict.
 `;
 
+const forkSummary = `# Obsidian workflow results
+
+**Strict mode:** policy enforcement is active; policy errors fail the build.
+
+**Overall:** Failed · **Errors:** 1 · **Warnings:** 10 · **Recommendations:** 2 · **Inconclusive:** 0
+
+## registry
+
+| Rule ID | Severity | Status | Location | Message | Remediation |
+| --- | --- | --- | --- | --- | --- |
+| registry-fork-detected | recommendation | failed | — | This fork shares plugin ID "obsidian-outliner" with upstream repository vslinko/obsidian-outliner; no registry conflict is reported. | — |
+
+## manifest
+
+| Rule ID | Severity | Status | Location | Message | Remediation |
+| --- | --- | --- | --- | --- | --- |
+| manifest-id-banned-word | error | failed | manifest.json:2 | Plugin ID must not contain "obsidian". Found in: "obsidian-outliner". | — |
+
+## scanner-stylelint
+
+| Rule ID | Severity | Status | Location | Message | Remediation |
+| --- | --- | --- | --- | --- | --- |
+| scanner-stylelint-passed | recommendation | passed | — | No issues. | — |
+
+## scanner-eslint
+
+| Rule ID | Severity | Status | Location | Message | Remediation |
+| --- | --- | --- | --- | --- | --- |
+| @typescript-eslint/no-unsafe-return | warning | failed | src/__mocks__.ts:42 | Unsafe return of a value of type \`any\`. | — |
+`;
+
 test("a conclusive strict policy summary passes", () => {
   checkSummary(summary);
+  checkSummary(summary, 0);
   checkSummary(summary.replace("recommendation | passed", "warning | failed"));
+  assert.throws(() => checkSummary(summary, 1));
+});
+
+test("a fork inheriting an upstream grandfathered plugin ID passes only when that is the sole error", () => {
+  checkSummary(forkSummary, 1);
+  assert.throws(() => checkSummary(forkSummary, 0));
+  assert.throws(() =>
+    checkSummary(
+      forkSummary.replace("registry-fork-detected", "registry-plugin-id-taken"),
+      1,
+    ),
+  );
+  assert.throws(() =>
+    checkSummary(forkSummary.replace("**Errors:** 1", "**Errors:** 2"), 1),
+  );
+  assert.throws(() =>
+    checkSummary(
+      forkSummary.replace(
+        "manifest-id-banned-word",
+        "manifest-disallowed-name",
+      ),
+      1,
+    ),
+  );
+  assert.throws(() =>
+    checkSummary(
+      forkSummary.replace("**Inconclusive:** 0", "**Inconclusive:** 1"),
+      1,
+    ),
+  );
+  assert.throws(() =>
+    checkSummary(
+      forkSummary.replace("| warning | failed |", "| warning | inconclusive |"),
+      1,
+    ),
+  );
 });
 
 for (const [name, changed] of [
@@ -138,6 +206,16 @@ test("summary CLI reads the supplied path and returns a failing exit status on r
   const path = join(dir, "runner summary.md");
   put("runner summary.md", summary);
   assert.equal(runCli(dir, ["summary", path]).status, 0);
+  assert.equal(runCli(dir, ["summary", path, "0"]).status, 0);
+  assert.equal(runCli(dir, ["summary", path, "1"]).status, 1);
+  assert.equal(runCli(dir, ["summary", path, "nan"]).status, 1);
+  put("runner summary.md", forkSummary);
+  assert.equal(runCli(dir, ["summary", path, "1"]).status, 0);
+  put(
+    "runner summary.md",
+    forkSummary.replace("**Errors:** 1", "**Errors:** 2"),
+  );
+  assert.equal(runCli(dir, ["summary", path, "1"]).status, 1);
   put(
     "runner summary.md",
     summary.replace("Overall:** Passed", "Overall:** Inconclusive"),

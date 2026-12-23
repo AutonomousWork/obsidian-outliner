@@ -190,6 +190,48 @@ class ObsidianOutlinerPluginSettingTab extends PluginSettingTab {
         },
       },
       {
+        name: "Indent-aware paste for lists",
+        desc: "Automatically adjust indentation and list numbering when pasting list items into an outline.",
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            toggle
+              .setValue(this.settings.smartPaste)
+              .onChange(async (value) => {
+                this.settings.smartPaste = value;
+                await this.settings.save();
+              });
+          });
+        },
+      },
+      {
+        name: "Visually indent headings by level",
+        desc: "Indent H2–H6 headings visually in the editor while keeping column-0 Markdown headings for Obsidian's Outline.",
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            toggle
+              .setValue(this.settings.visuallyIndentHeadings)
+              .onChange(async (value) => {
+                this.settings.visuallyIndentHeadings = value;
+                await this.settings.save();
+              });
+          });
+        },
+      },
+      {
+        name: "Pin parent list items while scrolling",
+        desc: "Show off-screen parent list items in a sticky header at the top of the editor when scrolling deep outlines.",
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            toggle
+              .setValue(this.settings.stickyOutlineHeader)
+              .onChange(async (value) => {
+                this.settings.stickyOutlineHeader = value;
+                await this.settings.save();
+              });
+          });
+        },
+      },
+      {
         name: "Debug mode",
         desc: "Open DevTools (Command+Option+I or Control+Shift+I) to copy the debug logs.",
         render: (setting) => {

@@ -313,6 +313,22 @@ export class List {
     this.bullet = bullet;
   }
 
+  getRawCheckboxPrefix(): string {
+    const first = this.lines[0] ?? "";
+    const match = /^\[[^[\]]\][ \t]/.exec(first);
+    return match ? match[0] : "";
+  }
+
+  setCheckboxPrefix(
+    checkboxPrefix: string,
+    stickCursorOutOfCheckbox: boolean,
+  ): void {
+    const existing = this.getRawCheckboxPrefix();
+    const body = (this.lines[0] ?? "").slice(existing.length);
+    this.lines[0] = checkboxPrefix + body;
+    this.optionalCheckbox = stickCursorOutOfCheckbox ? checkboxPrefix : "";
+  }
+
   getParent() {
     return this.parent;
   }
