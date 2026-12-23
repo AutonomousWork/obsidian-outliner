@@ -9,12 +9,16 @@ import { DragAndDrop } from "./features/DragAndDrop";
 import { EditorSelectionsBehaviourOverride } from "./features/EditorSelectionsBehaviourOverride";
 import { EnterBehaviourOverride } from "./features/EnterBehaviourOverride";
 import { Feature } from "./features/Feature";
+import { HeadingOutlineSwap } from "./features/HeadingOutlineSwap";
+import { ListTransformCommands } from "./features/ListTransformCommands";
 import { ListsFoldingCommands } from "./features/ListsFoldingCommands";
 import { ListsMovementCommands } from "./features/ListsMovementCommands";
 import { MetaBackspaceBehaviourOverride } from "./features/MetaBackspaceBehaviourOverride";
 // import { ReleaseNotesAnnouncement } from "./features/ReleaseNotesAnnouncement";
 import { SettingsTab } from "./features/SettingsTab";
 import { ShiftTabBehaviourOverride } from "./features/ShiftTabBehaviourOverride";
+import { SmartPaste } from "./features/SmartPaste";
+import { StickyOutlineHeader } from "./features/StickyOutlineHeader";
 import { SystemInfo } from "./features/SystemInfo";
 import { TabBehaviourOverride } from "./features/TabBehaviourOverride";
 import { VerticalLines } from "./features/VerticalLines";
@@ -69,7 +73,22 @@ export default class ObsidianOutlinerPlugin extends Plugin {
         this.obsidianSettings,
         this.operationPerformer,
       ),
-      new ListsFoldingCommands(this, this.obsidianSettings),
+      new ListsFoldingCommands(this, this.obsidianSettings, this.parser),
+      new ListTransformCommands(this, this.settings, this.operationPerformer),
+      new HeadingOutlineSwap(
+        this,
+        this.settings,
+        this.obsidianSettings,
+        this.parser,
+      ),
+      new SmartPaste(
+        this,
+        this.settings,
+        this.obsidianSettings,
+        this.parser,
+        this.operationPerformer,
+      ),
+      new StickyOutlineHeader(this, this.settings, this.parser),
 
       // features based on settings.keepCursorWithinContent
       new EditorSelectionsBehaviourOverride(

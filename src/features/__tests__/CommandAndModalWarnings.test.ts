@@ -117,6 +117,10 @@ describe("command registration and modal async boundaries", () => {
     expect(commands.map(({ id }) => id)).toEqual([
       "fold",
       "unfold",
+      "focus-current-branch",
+      "fold-subtree-recursively",
+      "unfold-subtree-next-level",
+      "unfold-subtree-recursively",
       "move-list-item-up",
       "move-list-item-down",
       "indent-list",
@@ -126,6 +130,10 @@ describe("command registration and modal async boundaries", () => {
     expect(commands.map(({ hotkeys }) => hotkeys)).toEqual([
       [{ modifiers: ["Mod"], key: "ArrowUp" }],
       [{ modifiers: ["Mod"], key: "ArrowDown" }],
+      [],
+      [],
+      [],
+      [],
       [{ modifiers: ["Mod", "Shift"], key: "ArrowUp" }],
       [{ modifiers: ["Mod", "Shift"], key: "ArrowDown" }],
       [],

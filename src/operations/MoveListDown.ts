@@ -1,4 +1,8 @@
 import { Operation } from "./Operation";
+import {
+  captureSelectionTracker,
+  resolveSelectedSiblingLists,
+} from "./selectionTargets";
 
 import { Root, recalculateNumericBullets } from "../root";
 
@@ -18,57 +22,58 @@ export class MoveListDown implements Operation {
 
   perform() {
     const { root } = this;
-
-    if (!root.hasSingleCursor()) {
+    const targets = resolveSelectedSiblingLists(root);
+    if (!targets) {
       return;
     }
 
     this.stopPropagation = true;
 
-    const list = root.getListUnderCursor();
-    const parent = list.getParent();
+    const first = targets[0];
+    const last = targets[targets.length - 1];
+    const parent = first.getParent();
     const grandParent = parent.getParent();
-    const next = parent.getNextSiblingOf(list);
+    const next = parent.getNextSiblingOf(last);
 
-    const listStartLineBefore = root.getContentLinesRangeOf(list)[0];
-    let indentDiff = 0;
+    const tracker = captureSelectionTracker(root, targets);
 
     if (!next && grandParent) {
       const newParent = grandParent.getNextSiblingOf(parent);
 
       if (newParent) {
-        const oldIndent = list.getFirstLineIndent();
-        const newIndent =
-          newParent.getChildren()[0]?.getFirstLineIndent() ??
-          newParent.getFirstLineIndent() +
-            oldIndent.slice(parent.getFirstLineIndent().length);
+        const existingFirstIndent = newParent
+          .getChildren()[0]
+          ?.getFirstLineIndent();
 
         this.updated = true;
-        parent.removeChild(list);
-        newParent.addBeforeAll(list);
-        list.unindentContent(0, oldIndent.length);
-        list.indentContent(0, newIndent);
-        indentDiff = newIndent.length - oldIndent.length;
+        for (let i = targets.length - 1; i >= 0; i--) {
+          const list = targets[i];
+          const oldIndent = list.getFirstLineIndent();
+          const newIndent =
+            existingFirstIndent ??
+            newParent.getFirstLineIndent() +
+              oldIndent.slice(parent.getFirstLineIndent().length);
+
+          parent.removeChild(list);
+          newParent.addBeforeAll(list);
+          list.unindentContent(0, oldIndent.length);
+          list.indentContent(0, newIndent);
+        }
       }
     } else if (next) {
       this.updated = true;
-      parent.removeChild(list);
-      parent.addAfter(next, list);
+      for (let i = targets.length - 1; i >= 0; i--) {
+        const list = targets[i];
+        parent.removeChild(list);
+        parent.addAfter(next, list);
+      }
     }
 
     if (!this.updated) {
       return;
     }
 
-    const listStartLineAfter = root.getContentLinesRangeOf(list)[0];
-    const lineDiff = listStartLineAfter - listStartLineBefore;
-
-    const cursor = root.getCursor();
-    root.replaceCursor({
-      line: cursor.line + lineDiff,
-      ch: cursor.ch + indentDiff,
-    });
-
+    tracker.restore();
     recalculateNumericBullets(root);
   }
 }

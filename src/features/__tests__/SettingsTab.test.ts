@@ -25,6 +25,9 @@ const settingNames = [
   "Draw vertical indentation lines",
   "Vertical indentation line click action",
   "Drag-and-Drop",
+  "Indent-aware paste for lists",
+  "Visually indent headings by level",
+  "Pin parent list items while scrolling",
   "Debug mode",
 ];
 
@@ -44,6 +47,9 @@ async function setup(stickCursor: boolean | "bullet-only" = true) {
       listLines: false,
       listLineAction: "toggle-folding",
       dnd: true,
+      smartPaste: true,
+      visuallyIndentHeadings: true,
+      stickyOutlineHeader: true,
       previousRelease: null,
     }),
     saveData,
@@ -139,7 +145,10 @@ describe("SettingsTab definitions", () => {
     [8, "listLines", true],
     [9, "listLineAction", "zoom-in"],
     [10, "dnd", false],
-    [11, "debug", true],
+    [11, "smartPaste", false],
+    [12, "visuallyIndentHeadings", false],
+    [13, "stickyOutlineHeader", false],
+    [14, "debug", true],
   ] as const)(
     "persists setting %s using the existing storage key",
     async (index, key, value) => {

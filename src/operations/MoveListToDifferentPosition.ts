@@ -1,4 +1,8 @@
 import { Operation } from "./Operation";
+import {
+  captureSelectionTracker,
+  isSameOrDescendant,
+} from "./selectionTargets";
 
 import { List, Root, recalculateNumericBullets } from "../root";
 
@@ -11,14 +15,19 @@ interface CursorAnchor {
 export class MoveListToDifferentPosition implements Operation {
   private stopPropagation = false;
   private updated = false;
+  private listsToMove: List[];
 
   constructor(
     private root: Root,
-    private listToMove: List,
+    listsToMoveInput: List | List[],
     private placeToMove: List,
     private whereToMove: "before" | "after" | "inside",
     private defaultIndentChars: string,
-  ) {}
+  ) {
+    this.listsToMove = Array.isArray(listsToMoveInput)
+      ? listsToMoveInput
+      : [listsToMoveInput];
+  }
 
   shouldStopPropagation() {
     return this.stopPropagation;
@@ -29,15 +38,29 @@ export class MoveListToDifferentPosition implements Operation {
   }
 
   perform() {
-    if (this.listToMove === this.placeToMove) {
+    if (
+      this.listsToMove.length === 0 ||
+      this.listsToMove.some((item) =>
+        isSameOrDescendant(this.placeToMove, item),
+      )
+    ) {
       return;
     }
 
     this.stopPropagation = true;
     this.updated = true;
 
+    if (this.listsToMove.length > 1 && !this.root.hasSingleCursor()) {
+      const tracker = captureSelectionTracker(this.root, this.listsToMove);
+      this.moveLists();
+      this.changeIndent();
+      tracker.restore();
+      recalculateNumericBullets(this.root);
+      return;
+    }
+
     const cursorAnchor = this.calculateCursorAnchor();
-    this.moveList();
+    this.moveLists();
     this.changeIndent();
     this.restoreCursor(cursorAnchor);
     recalculateNumericBullets(this.root);
@@ -45,10 +68,12 @@ export class MoveListToDifferentPosition implements Operation {
 
   private calculateCursorAnchor(): CursorAnchor {
     const cursorLine = this.root.getCursor().line;
+    const firstMoved = this.listsToMove[0];
+    const lastMoved = this.listsToMove[this.listsToMove.length - 1];
 
     const lines = [
-      this.listToMove.getFirstLineContentStart().line,
-      this.listToMove.getLastLineContentEnd().line,
+      firstMoved.getFirstLineContentStart().line,
+      lastMoved.getLastLineContentEnd().line,
       this.placeToMove.getFirstLineContentStart().line,
       this.placeToMove.getLastLineContentEnd().line,
     ];
@@ -68,36 +93,45 @@ export class MoveListToDifferentPosition implements Operation {
     return { cursorList, lineDiff, chDiff };
   }
 
-  private moveList() {
-    this.listToMove.getParent().removeChild(this.listToMove);
-
+  private moveLists() {
     switch (this.whereToMove) {
       case "before":
-        this.placeToMove
-          .getParent()
-          .addBefore(this.placeToMove, this.listToMove);
+        for (const item of this.listsToMove) {
+          item.getParent().removeChild(item);
+          this.placeToMove.getParent().addBefore(this.placeToMove, item);
+        }
         break;
 
-      case "after":
-        this.placeToMove
-          .getParent()
-          .addAfter(this.placeToMove, this.listToMove);
+      case "after": {
+        let anchor = this.placeToMove;
+        for (const item of this.listsToMove) {
+          item.getParent().removeChild(item);
+          this.placeToMove.getParent().addAfter(anchor, item);
+          anchor = item;
+        }
         break;
+      }
 
       case "inside":
-        this.placeToMove.addBeforeAll(this.listToMove);
+        for (let i = this.listsToMove.length - 1; i >= 0; i--) {
+          const item = this.listsToMove[i];
+          item.getParent().removeChild(item);
+          this.placeToMove.addBeforeAll(item);
+        }
         break;
     }
   }
 
   private changeIndent() {
-    const oldIndent = this.listToMove.getFirstLineIndent();
     const newIndent =
       this.whereToMove === "inside"
         ? this.placeToMove.getFirstLineIndent() + this.defaultIndentChars
         : this.placeToMove.getFirstLineIndent();
-    this.listToMove.unindentContent(0, oldIndent.length);
-    this.listToMove.indentContent(0, newIndent);
+    for (const item of this.listsToMove) {
+      const oldIndent = item.getFirstLineIndent();
+      item.unindentContent(0, oldIndent.length);
+      item.indentContent(0, newIndent);
+    }
   }
 
   private restoreCursor(cursorAnchor: CursorAnchor) {
@@ -110,9 +144,8 @@ export class MoveListToDifferentPosition implements Operation {
         ch: cursorListStart.ch + cursorAnchor.chDiff,
       });
     } else {
-      // When you move a list, the screen scrolls to the cursor.
-      // It is better to move the cursor into the viewport than let the screen scroll.
-      this.root.replaceCursor(this.listToMove.getLastLineContentEnd());
+      const lastMoved = this.listsToMove[this.listsToMove.length - 1];
+      this.root.replaceCursor(lastMoved.getLastLineContentEnd());
     }
   }
 }

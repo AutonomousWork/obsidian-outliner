@@ -117,6 +117,81 @@ textarea.outliner-system-info {
   resize: vertical;
 }
 
+/* visual heading indentation */
+body.outliner-plugin-visual-heading-indent
+  .markdown-source-view.mod-cm6
+  .cm-line.outliner-plugin-heading-h2 {
+  padding-inline-start: 1.25rem;
+}
+
+body.outliner-plugin-visual-heading-indent
+  .markdown-source-view.mod-cm6
+  .cm-line.outliner-plugin-heading-h3 {
+  padding-inline-start: 2.5rem;
+}
+
+body.outliner-plugin-visual-heading-indent
+  .markdown-source-view.mod-cm6
+  .cm-line.outliner-plugin-heading-h4 {
+  padding-inline-start: 3.75rem;
+}
+
+body.outliner-plugin-visual-heading-indent
+  .markdown-source-view.mod-cm6
+  .cm-line.outliner-plugin-heading-h5 {
+  padding-inline-start: 5rem;
+}
+
+body.outliner-plugin-visual-heading-indent
+  .markdown-source-view.mod-cm6
+  .cm-line.outliner-plugin-heading-h6 {
+  padding-inline-start: 6.25rem;
+}
+
+/* outline sticky scroll header */
+.outliner-plugin-sticky-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  padding: 0.35em 1.25em;
+  background-color: var(--background-primary);
+  border-bottom: 1px solid var(--background-modifier-border);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.outliner-plugin-sticky-row {
+  display: flex;
+  align-items: baseline;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.9em;
+  line-height: 1.45;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 4px;
+  padding-top: 1px;
+  padding-bottom: 1px;
+}
+
+.outliner-plugin-sticky-row:hover {
+  color: var(--text-normal);
+  background-color: var(--background-modifier-hover);
+}
+
+.outliner-plugin-sticky-bullet {
+  color: var(--text-faint);
+  margin-inline-end: 0.35em;
+  flex-shrink: 0;
+}
+
+.outliner-plugin-sticky-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Fixtures are rendered only by the integration-test plugin. */
 .outliner-test-handle {
   display: inline-flex;

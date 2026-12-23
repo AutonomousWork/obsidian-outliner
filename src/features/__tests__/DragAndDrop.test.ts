@@ -269,6 +269,62 @@ describe("drag start rejects invalid positions (#604)", () => {
     expect(drag.editor.offsetToPos).toHaveBeenCalledWith(0);
     expect(drag.parser.parse).toHaveBeenCalled();
   });
+
+  test("drags all selected sibling subtrees together when drag starts on one selected item", () => {
+    const text = "- one\n- two\n- three";
+    const reader = makeEditor({ text, cursor: { line: 1, ch: 2 } });
+    reader.listSelections = () => [
+      { anchor: { line: 0, ch: 2 }, head: { line: 1, ch: 5 } },
+    ];
+    const editor = Object.assign(reader, {
+      offsetToPos: jest.fn(() => ({ line: 0, ch: 0 })),
+      posToOffset: (pos: { line: number; ch: number }) => pos.line * 6 + pos.ch,
+    });
+    jest.mocked(getEditorFromState).mockReturnValue(editor as any);
+    const realParser = new Parser(makeLogger(), makeSettings());
+    const root = realParser.parse(editor);
+    const parser = { parse: jest.fn(() => root) };
+    const document = {
+      nodeType: 9,
+      defaultView: { setTimeout: jest.fn(), clearTimeout: jest.fn() },
+      body: { classList: { add: jest.fn(), remove: jest.fn() } },
+    };
+    const context = {
+      document,
+      dropZone: { style: {}, hide: jest.fn(), remove: jest.fn() },
+    };
+    const view = {
+      state: EditorState.create({ doc: text }),
+      dom: {
+        ownerDocument: document,
+        querySelector: () => ({ getBoundingClientRect: () => ({ left: 0 }) }),
+      },
+      defaultCharacterWidth: 8,
+      posAtCoords: jest.fn(() => 0),
+      dispatch: jest.fn(),
+    };
+    const performer = { applyOperation: jest.fn() };
+    const feature = new DragAndDrop(
+      {} as any,
+      { dragAndDrop: true } as any,
+      { getDefaultIndentChars: () => "  " } as any,
+      parser as any,
+      performer as any,
+    ) as any;
+    feature.contextsByDocument.set(document, context);
+    feature.preStart = { x: 10, y: 10, view, document };
+    feature.startDragging();
+
+    expect(feature.state.lists).toHaveLength(2);
+    feature.state.dropVariant = feature.state
+      .getDropVariants()
+      .find(
+        (v: any) =>
+          v.placeToMove === root.getChildren()[2] && v.whereToMove === "after",
+      );
+    feature.handleMouseUp({ target: document, button: 0 });
+    expect(performer.applyOperation).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("click delivery after a drag gesture (#631)", () => {
