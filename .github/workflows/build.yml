@@ -58,8 +58,9 @@ jobs:
           INPUT_STRICT: "true"
           INPUT_NODE-VERSION: ${{ env.NODE_VERSION }}
         run: |
-          GITHUB_WORKSPACE="$PWD" node ../obsidian-workflows/dist/index.js
-          node scripts/obsidian-workflow.mjs summary "$GITHUB_STEP_SUMMARY"
+          status=0
+          GITHUB_WORKSPACE="$PWD" node ../obsidian-workflows/dist/index.js || status=$?
+          node scripts/obsidian-workflow.mjs summary "$GITHUB_STEP_SUMMARY" "$status"
       - name: Verify production release files
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}

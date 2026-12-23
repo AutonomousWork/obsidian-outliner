@@ -3,16 +3,45 @@ import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export function checkSummary(summary) {
+function sectionOf(summary, heading) {
+  return summary.split(`\n## ${heading}\n`)[1]?.split("\n## ")[0];
+}
+
+export function checkSummary(summary, exitStatus = 0) {
+  assert.ok(
+    typeof exitStatus === "number" && Number.isInteger(exitStatus),
+    "Invalid workflow exit status",
+  );
   // The pinned Action can exit successfully with an inconclusive scan.
   assert.match(summary, /^\*\*Strict mode:\*\*/m, "Strict mode was not used");
-  assert.match(
-    summary,
-    /^\*\*Overall:\*\* Passed(?: ·|$)/m,
-    "Obsidian policy checks did not conclusively pass",
-  );
+  if (/^\*\*Overall:\*\* Passed(?: ·|$)/m.test(summary)) {
+    assert.equal(
+      exitStatus,
+      0,
+      "Obsidian workflow exited non-zero despite a Passed summary",
+    );
+  } else {
+    // Upstream obsidian-workflows exempts grandfathered plugin IDs only when
+    // GITHUB_REPOSITORY equals the registry owner; forks receive
+    // registry-fork-detected without immutableIdentifierExempt.
+    const registry = sectionOf(summary, "registry") ?? "";
+    const manifest = sectionOf(summary, "manifest") ?? "";
+    const forkInheritedIdOnly =
+      exitStatus !== 0 &&
+      /^\*\*Overall:\*\* Failed · \*\*Errors:\*\* 1 · .* · \*\*Inconclusive:\*\* 0$/m.test(
+        summary,
+      ) &&
+      /^\| registry-fork-detected \| recommendation \| failed \|/m.test(
+        registry,
+      ) &&
+      /^\| manifest-id-banned-word \| error \| failed \|/m.test(manifest);
+    assert.ok(
+      forkInheritedIdOnly,
+      "Obsidian policy checks did not conclusively pass",
+    );
+  }
   for (const scanner of ["scanner-eslint", "scanner-stylelint"]) {
-    const section = summary.split(`\n## ${scanner}\n`)[1]?.split("\n## ")[0];
+    const section = sectionOf(summary, scanner);
     assert.ok(section, `${scanner} results are missing`);
     assert.doesNotMatch(
       section,
@@ -61,7 +90,14 @@ if (
 ) {
   try {
     if (process.argv[2] === "summary") {
-      checkSummary(readFileSync(process.argv[3], "utf8"));
+      const rawExitStatus = process.argv[4];
+      const exitStatus =
+        rawExitStatus === undefined
+          ? 0
+          : /^\d+$/.test(rawExitStatus)
+            ? Number(rawExitStatus)
+            : Number.NaN;
+      checkSummary(readFileSync(process.argv[3], "utf8"), exitStatus);
     } else if (process.argv[2] === "assets") {
       checkAssets(process.cwd(), process.env.RELEASE_TAG);
     } else {
